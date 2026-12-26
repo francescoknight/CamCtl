@@ -1,0 +1,16 @@
+# Si pubblica solo quello che e' elencato qui: chiavi, catture e librerie di terzi restano sul PC.
+*
+!.gitignore
+!README.md
+!AndroidManifest.xml
+!CameraClient.java
+!LiveAudio.java
+!MainActivity.java
+!Recorder.java
+!Talker.java
+!Updater.java
+!VideoPlayer.java
+!build.ps1
+!release.ps1
+!tools/
+!tools/tlib.py
