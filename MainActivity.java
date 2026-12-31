@@ -68,7 +68,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
     private LinearLayout advanced;
     private SurfaceView surface;
     private Button btnRecord, btnDuration, btnListen, btnTalk;
-    private TextView status, netInfo, sdInfo, tvLog;
+    private TextView status, netInfo, apInfo, sdInfo, tvLog;
     private Switch swMotion, swNoise, swSafety, swAudio, swHd, swNight, swWdr, swLoop;
     private boolean recording, listening;
     private Talker talker;
@@ -341,6 +341,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
                     setSwitch(swWdr, "1".equals(a.get("WDR")));
                     setSwitch(swLoop, "1".equals(a.get("LoopVideo")));
                     btnDuration.setText(a.get("RecordDuration") + " s");
+                    String apS = a.get("apSsid");
+                    if (apS == null) apS = a.get("ApSsid");
+                    String apP = a.get("apPsw");
+                    if (apP == null) apP = a.get("ApPsw");
+                    if (apS != null && !apS.isEmpty()) {
+                        apInfo.setText("Hotspot della camera: " + apS + "\nPassword hotspot: " + (apP == null ? "" : apP));
+                        apInfo.setVisibility(View.VISIBLE);
+                    } else {
+                        apInfo.setVisibility(View.GONE);
+                    }
+                    log("4016: " + a.toString());
                 }
                 if (b != null) setSwitch(swAudio, "1".equals(b.get("RtspAudioSwitch")));
                 sdInfo.setText(sdText(sd));
@@ -696,6 +707,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
         c.addView(title("Rete della camera"));
         netInfo = text("Ricerca in corso…", 15, Color.WHITE);
         c.addView(netInfo);
+        apInfo = text("", 14, GREY);
+        apInfo.setVisibility(View.GONE);
+        c.addView(apInfo);
         LinearLayout r = row();
         r.addView(button("Cerca di nuovo", v -> searchAgain()), weight());
         r.addView(button("Configura Wi-Fi", v -> wifiStart()), weight());
