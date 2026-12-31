@@ -310,7 +310,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
     private void showNetwork(final CameraClient.Found r) {
         ui.post(() -> {
             if (r == null) {
-                netInfo.setText("La camera non risponde sulla rete del telefono.\nControlla che sia accesa, che il telefono sia sul Wi-Fi di casa e che il cavo sia inserito, se non hai ancora configurato il Wi-Fi.");
+                netInfo.setText("La camera non risponde sulla rete del telefono.\nControlla che sia accesa e che il telefono sia sulla stessa rete della camera (se è sulla rete ospiti, collega il telefono a quella).\nSe conosci il suo indirizzo, scrivilo in «Indirizzo manuale» e premi Connetti.");
                 return;
             }
             StringBuilder s = new StringBuilder("Collegamento in uso: ");
@@ -696,6 +696,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
         r.addView(button("Cerca di nuovo", v -> searchAgain()), weight());
         r.addView(button("Configura Wi-Fi", v -> wifiStart()), weight());
         c.addView(r);
+        c.addView(text("Indirizzo manuale (se la ricerca non la trova)", 13, GREY));
+        r = row();
+        etIp = edit("es. 192.168.27.50", prefs.getString("cam_ip", ""));
+        r.addView(etIp, weight());
+        r.addView(button("Connetti", v -> manualIp()));
+        c.addView(r);
 
         c.addView(title("App"));
         c.addView(text("Versione " + Updater.currentVersion(this), 15, Color.WHITE));
@@ -714,12 +720,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
 
         swAudio = toggle(advanced, "Audio sul flusso RTSP", "4004", "RtspAudioSwitch", null);
         advanced.addView(button("Cambia camera", v -> chooseCamera()));
-        advanced.addView(text("Indirizzo manuale", 13, GREY));
-        r = row();
-        etIp = edit("es. 192.168.1.50", prefs.getString("cam_ip", ""));
-        r.addView(etIp, weight());
-        r.addView(button("Connetti", v -> manualIp()));
-        advanced.addView(r);
         advanced.addView(text("Comando manuale: codice e campi (es. 5029 e State=1; separa più campi con ;)", 13, GREY));
         r = row();
         etCode = edit("codice", "4016");

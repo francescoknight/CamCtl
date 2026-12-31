@@ -273,31 +273,47 @@ final class CameraClient {
         }
     }
 
-    /** Broadcast; se il router lo blocca, prova l'ultimo IP e poi la scansione della rete /24. uid null = qualsiasi camera. */
+    /** Sottoreti provate in piu' quando la camera non e' su quella del telefono (es. rete ospiti Freebox 192.168.27.x). */
+    private static final String[] EXTRA_PREFIXES = { "192.168.27." };
+
+    /** Broadcast; se il router lo blocca, prova l'ultimo IP e poi la scansione delle reti /24. uid null = qualsiasi camera. */
     static Found find(String uid, String lastIp) {
         Found r = discover(uid, 2500);
         if (r != null) return r;
         if (lastIp != null && !lastIp.isEmpty() && (r = byIp(lastIp, uid, 1000)) != null) return r;
+        Set<String> prefixes = new LinkedHashSet<>();
         for (InterfaceAddress a : lanAddresses()) {
             String own = a.getAddress().getHostAddress();
-            String prefix = own.substring(0, own.lastIndexOf('.') + 1);
-            ExecutorService ex = Executors.newFixedThreadPool(48);
-            try {
-                List<Future<String>> fs = new ArrayList<>();
-                for (int i = 1; i < 255; i++) {
-                    final String ip = prefix + i;
-                    fs.add(ex.submit(() -> uidAt(ip, 500)));
-                }
-                for (int i = 0; i < fs.size(); i++) {
-                    String u = fs.get(i).get();
-                    if (u != null && (uid == null || uid.equals(u)) && (r = byIp(prefix + (i + 1), uid, 2000)) != null) return r;
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return null;
-            } catch (java.util.concurrent.ExecutionException e) {
-            } finally { ex.shutdownNow(); }
+            prefixes.add(own.substring(0, own.lastIndexOf('.') + 1));
         }
+        Collections.addAll(prefixes, EXTRA_PREFIXES);
+        for (String prefix : prefixes) {
+            r = scanSubnet(prefix, uid);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /** Cerca una camera su tutti gli indirizzi .1-.254 di una /24 (porta 5552, comando 4016). */
+    private static Found scanSubnet(final String prefix, final String uid) {
+        ExecutorService ex = Executors.newFixedThreadPool(48);
+        try {
+            List<Future<String>> fs = new ArrayList<>();
+            for (int i = 1; i < 255; i++) {
+                final String ip = prefix + i;
+                fs.add(ex.submit(() -> uidAt(ip, 500)));
+            }
+            for (int i = 0; i < fs.size(); i++) {
+                String u = fs.get(i).get();
+                if (u != null && (uid == null || uid.equals(u))) {
+                    Found r = byIp(prefix + (i + 1), uid, 2000);
+                    if (r != null) return r;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException e) {
+        } finally { ex.shutdownNow(); }
         return null;
     }
 
