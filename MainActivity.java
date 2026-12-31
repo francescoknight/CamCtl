@@ -317,10 +317,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
             s.append(r.viaWifi == null ? "sconosciuto" : r.viaWifi ? "Wi-Fi" : "cavo di rete");
             s.append("\nIndirizzo: ").append(r.ip);
             if (r.viaWifi != null) {
-                s.append("\nWi-Fi della camera: ");
+                s.append("\nWi-Fi memorizzato nella camera: ");
                 if (!r.wifiIp.isEmpty()) s.append("collegato").append(r.ssid.isEmpty() ? "" : " a " + r.ssid).append(" (").append(r.wifiIp).append(")");
-                else if (!r.ssid.isEmpty()) s.append("impostato su ").append(r.ssid).append(", non collegato");
-                else s.append("non collegato");
+                else if (!r.ssid.isEmpty()) s.append(r.ssid).append(" (non collegato)");
+                else s.append("nessuno");
             }
             netInfo.setText(s);
             etIp.setText(r.ip);
@@ -445,28 +445,32 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
 
     private void wifiSend(final String ssid, final String pwd) {
         final AlertDialog d = new AlertDialog.Builder(this).setTitle("Configura Wi-Fi")
-                .setMessage("Invio i dati alla camera…").setCancelable(false).show();
+                .setMessage("Invio i dati alla camera…\n\nRete: " + ssid + "\nPassword: " + pwd).setCancelable(false).show();
         run(() -> {
             CameraClient.Frame r = CameraClient.setWifi(camIp, ssid, pwd);
-            log("Wi-Fi 5069 → " + (r == null ? "nessuna risposta" : r.toString()));
-            if (r != null && !r.ok()) {
+            String reply = r == null ? "nessuna risposta" : r.toString();
+            log("Wi-Fi 5069 → " + reply);
+            if (r == null || !r.ok()) {
                 r = CameraClient.setWifiOld(camIp, ssid, pwd);
-                log("Wi-Fi 5010 → " + (r == null ? "nessuna risposta" : r.toString()));
+                String old = r == null ? "nessuna risposta" : r.toString();
+                log("Wi-Fi 5010 → " + old);
+                if (r != null) reply += "\n5010 → " + old;
             }
             final CameraClient.Frame res = r;
+            final String details = "Rete: " + ssid + "\nPassword: " + pwd + "\n\nRisposta della camera: " + reply;
             ui.post(() -> {
                 d.dismiss();
-                if (res != null && !res.ok()) message("Impostazione rifiutata", "La camera ha rifiutato i dati Wi-Fi. Non è cambiato nulla: lascia il cavo inserito.");
-                else wifiUnplug(ssid, res != null);
+                if (res == null) message("Nessuna risposta dalla camera", "La camera non ha confermato di aver ricevuto i dati Wi-Fi.\n\n" + details + "\n\nLascia il cavo inserito e riprova.");
+                else if (!res.ok()) message("Impostazione rifiutata", "La camera ha rifiutato i dati Wi-Fi: non è cambiato nulla, lascia il cavo inserito.\n\n" + details);
+                else wifiUnplug(ssid, pwd, details);
             });
-        }, () -> { d.dismiss(); message("Invio non riuscito", "Non riesco a parlare con la camera. Lascia il cavo inserito e riprova."); });
+        }, () -> { d.dismiss(); message("Invio non riuscito", "Non riesco a parlare con la camera. Lascia il cavo inserito e riprova.\n\nRete: " + ssid + "\nPassword: " + pwd); });
     }
 
-    private void wifiUnplug(final String ssid, boolean confirmed) {
-        String intro = confirmed ? "La camera ha accettato i dati di " + ssid + "."
-                : "Dati inviati. La camera non ha confermato: può succedere quando cambia rete.";
+    private void wifiUnplug(final String ssid, final String pwd, final String details) {
+        String intro = "La camera ha accettato i dati Wi-Fi.\n\n" + details;
         new AlertDialog.Builder(this).setTitle("Ora stacca il cavo")
-                .setMessage(intro + "\n\nStacca il cavo di rete, lasciando la camera accesa, poi premi Verifica.")
+                .setMessage(intro + "\n\nStacca il cavo di rete, lasciando la camera accesa, poi premi Verifica.\nSe dopo la verifica la camera mostra ancora la vecchia rete, non ha salvato questi dati.")
                 .setCancelable(false)
                 .setPositiveButton("Verifica", (d, w) -> wifiVerify())
                 .setNegativeButton("Resto sul cavo", (d, w) -> searchAgain()).show();
